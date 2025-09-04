@@ -1,103 +1,197 @@
-import Image from "next/image";
+"use client";
+import { useEffect, useMemo, useState } from "react";
+
+type Filter = "all" | "active" | "completed";
+
+interface Todo {
+  id: string;
+  text: string;
+  completed: boolean;
+  createdAt: number;
+}
 
 export default function Home() {
-  return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
+  const [todos, setTodos] = useState<Todo[]>([]);
+  const [text, setText] = useState<string>("");
+  const [filter, setFilter] = useState<Filter>("all");
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
+  // Load from localStorage once
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem("todos-ts");
+      if (raw) setTodos(JSON.parse(raw) as Todo[]);
+    } catch {
+      // ignore corrupt data
+    }
+  }, []);
+
+  // Persist to localStorage
+  useEffect(() => {
+    localStorage.setItem("todos-ts", JSON.stringify(todos));
+  }, [todos]);
+
+  const addTodo = () => {
+    const value = text.trim();
+    if (!value) return;
+    const t: Todo = {
+      id: crypto.randomUUID(),
+      text: value,
+      completed: false,
+      createdAt: Date.now(),
+    };
+    setTodos((prev) => [t, ...prev]);
+    setText("");
+  };
+
+  const toggleTodo = (id: string) => {
+    setTodos((prev) =>
+      prev.map((t) => (t.id === id ? { ...t, completed: !t.completed } : t))
+    );
+  };
+
+  const deleteTodo = (id: string) => {
+    setTodos((prev) => prev.filter((t) => t.id !== id));
+  };
+
+  const clearCompleted = () => {
+    setTodos((prev) => prev.filter((t) => !t.completed));
+  };
+
+  const remaining = useMemo(
+    () => todos.filter((t) => !t.completed).length,
+    [todos]
+  );
+
+  const filtered = useMemo(() => {
+    switch (filter) {
+      case "active":
+        return todos.filter((t) => !t.completed);
+      case "completed":
+        return todos.filter((t) => t.completed);
+      default:
+        return todos;
+    }
+  }, [todos, filter]);
+
+  const onKeyDown: React.KeyboardEventHandler<HTMLInputElement> = (e) => {
+    if (e.key === "Enter") addTodo();
+  };
+
+  return (
+    <main className="min-h-screen bg-gradient-to-br from-indigo-600 via-purple-500 to-pink-500 flex items-center justify-center p-6">
+      <div className="w-full max-w-xl">
+        <div className="bg-white/90 backdrop-blur rounded-2xl shadow-2xl p-6">
+          <header className="flex items-center justify-between mb-5">
+            <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight text-indigo-700">
+              📝 Modern TodoList (TS)
+            </h1>
+            <span className="text-sm text-gray-600">
+              {remaining} item{remaining !== 1 ? "s" : ""} left
+            </span>
+          </header>
+
+          {/* Input */}
+          <div className="flex gap-2 mb-4">
+            <input
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={onKeyDown}
+              placeholder="What needs to be done?"
+              className="flex-1 rounded-xl border border-gray-300 px-4 py-2 outline-none focus:ring-2 focus:ring-indigo-500"
             />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+            <button
+              onClick={addTodo}
+              className="rounded-xl px-4 py-2 bg-indigo-600 text-white font-medium hover:bg-indigo-700 active:scale-[0.99] transition"
+            >
+              Add
+            </button>
+          </div>
+
+          {/* Filters */}
+          <div className="flex items-center justify-between mb-4">
+            <div className="flex gap-2">
+              {(["all", "active", "completed"] as const).map((f) => (
+                <button
+                  key={f}
+                  onClick={() => setFilter(f)}
+                  className={[
+                    "px-3 py-1 rounded-full text-sm transition",
+                    filter === f
+                      ? "bg-indigo-600 text-white"
+                      : "bg-gray-200 hover:bg-gray-300",
+                  ].join(" ")}
+                >
+                  {f[0].toUpperCase() + f.slice(1)}
+                </button>
+              ))}
+            </div>
+            <button
+              onClick={clearCompleted}
+              className="text-sm text-gray-600 hover:text-red-600"
+            >
+              Clear completed
+            </button>
+          </div>
+
+          {/* List */}
+          <ul className="space-y-2">
+            {filtered.map((t) => (
+              <li
+                key={t.id}
+                className="group flex items-center justify-between bg-gray-50 rounded-xl px-3 py-2 shadow-sm border border-gray-100"
+              >
+                <button
+                  onClick={() => toggleTodo(t.id)}
+                  className="flex items-center gap-3 flex-1 text-left"
+                >
+                  <span
+                    className={[
+                      "inline-flex h-5 w-5 items-center justify-center rounded-full border transition",
+                      t.completed
+                        ? "bg-emerald-500 border-emerald-500 text-white"
+                        : "border-gray-300",
+                    ].join(" ")}
+                    aria-label={t.completed ? "Completed" : "Active"}
+                  >
+                    {t.completed ? "✓" : ""}
+                  </span>
+                  <span
+                    className={[
+                      "break-words",
+                      t.completed
+                        ? "line-through text-gray-400"
+                        : "text-gray-800",
+                    ].join(" ")}
+                  >
+                    {t.text}
+                  </span>
+                </button>
+
+                <button
+                  onClick={() => deleteTodo(t.id)}
+                  className="opacity-70 text-red-500 hover:opacity-100 ml-3"
+                  aria-label="Delete"
+                  title="Delete"
+                >
+                  ✕
+                </button>
+              </li>
+            ))}
+
+            {filtered.length === 0 && (
+              <li className="text-center text-gray-500 py-6">
+                ✨ Nothing here. Add your first task!
+              </li>
+            )}
+          </ul>
         </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
-    </div>
+
+        {/* Footer / Hint */}
+        <p className="text-xs text-white/80 text-center mt-3">
+          Tip: Press{" "}
+          <kbd className="px-1.5 py-0.5 bg-white/20 rounded">Enter</kbd> to add.
+        </p>
+      </div>
+    </main>
   );
 }
